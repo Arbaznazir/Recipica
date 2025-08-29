@@ -15,29 +15,34 @@ interface RecipeContextType {
 export const RecipeContext = createContext<RecipeContextType | undefined>(undefined);
 
 export const RecipeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [recipes, setRecipes] = useState<Recipe[]>([]);
-  const [hydrated, setHydrated] = useState(false);
-
-  useEffect(() => {
+  const [recipes, setRecipes] = useState<Recipe[]>(() => {
+    if (typeof window === 'undefined') {
+      return initialRecipes;
+    }
     try {
       const storedRecipes = localStorage.getItem('recipes');
-      if (storedRecipes) {
-        setRecipes(JSON.parse(storedRecipes));
-      } else {
-        setRecipes(initialRecipes);
-      }
+      return storedRecipes ? JSON.parse(storedRecipes) : initialRecipes;
     } catch (error) {
       console.error("Failed to parse recipes from localStorage", error);
-      setRecipes(initialRecipes);
+      return initialRecipes;
     }
-    setHydrated(true);
+  });
+  
+  const [isClient, setIsClient] = useState(false);
+
+  useEffect(() => {
+    setIsClient(true);
   }, []);
 
   useEffect(() => {
-    if (hydrated) {
-      localStorage.setItem('recipes', JSON.stringify(recipes));
+    if (isClient) {
+       try {
+        localStorage.setItem('recipes', JSON.stringify(recipes));
+      } catch (error) {
+        console.error("Failed to save recipes to localStorage", error);
+      }
     }
-  }, [recipes, hydrated]);
+  }, [recipes, isClient]);
 
   const addRecipe = (recipeData: Omit<Recipe, 'id'>) => {
     const newRecipe: Recipe = {
@@ -63,7 +68,7 @@ export const RecipeProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   return (
     <RecipeContext.Provider value={{ recipes, addRecipe, updateRecipe, deleteRecipe, getRecipeById }}>
-      {hydrated ? children : null}
+      {children}
     </RecipeContext.Provider>
   );
 };
